@@ -1,0 +1,221 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DocuMax - All-in-One PDF Tools</title>
+<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fc;color:#18213a;font-family:Arial,sans-serif}
+header{background:#fff;border-bottom:1px solid #e6eaf2;padding:17px 6%;display:flex;align-items:center;justify-content:space-between}
+.logo{font-size:25px;font-weight:800;color:#315ce8}
+.logo span{color:#18213a}
+nav{display:flex;gap:22px;font-size:14px;color:#667085}
+.hero{text-align:center;padding:65px 20px 38px}
+.hero h1{font-size:clamp(32px,5vw,53px);margin:0 0 15px;letter-spacing:-2px}
+.hero h1 span{color:#315ce8}
+.hero p{color:#667085;line-height:1.7}
+.tools{max-width:1050px;margin:30px auto;padding:0 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
+.tool{background:#fff;border:1px solid #e5e9f2;border-radius:17px;padding:25px;box-shadow:0 5px 20px #17255408}
+.tool:hover{border-color:#9aafff;transform:translateY(-2px)}
+.symbol{width:48px;height:48px;border-radius:13px;background:#edf1ff;display:grid;place-items:center;font-size:25px}
+.tool h3{margin:19px 0 8px}
+.tool p{font-size:13px;color:#788195;line-height:1.6;min-height:40px}
+button{border:0;background:#315ce8;color:white;border-radius:9px;padding:12px 17px;font-weight:700;cursor:pointer}
+button:hover{background:#2449c7}
+button:disabled{opacity:.5;cursor:not-allowed}
+.tool button{width:100%;margin-top:12px}
+.workspace{max-width:650px;margin:15px auto 55px;padding:0 20px}
+.panel{background:#fff;border:1px solid #e5e9f2;border-radius:17px;padding:25px}
+.panel h2{margin-top:0}
+input[type=file],input[type=text]{width:100%;padding:14px;border:1px dashed #b9c5dc;border-radius:10px;background:#fafbff;margin:12px 0}
+.status{margin-top:15px;color:#315ce8;font-size:14px;line-height:1.5}
+.hidden{display:none}
+footer{text-align:center;color:#8992a4;font-size:12px;padding:30px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Docu<span>Max</span></div>
+  <nav><span>PDF Tools</span><span>Features</span><span>About</span></nav>
+</header>
+
+<section class="hero">
+  <h1>Documents made <span>simple.</span></h1>
+  <p>Everything you need to work with documents.<br>
+  Fast, simple and secure.</p>
+</section>
+
+<section class="tools">
+  <div class="tool">
+    <div class="symbol">📑</div>
+    <h3>Merge PDF</h3>
+    <p>Combine multiple PDF files into one document.</p>
+    <button onclick="openTool('merge')">Open tool</button>
+  </div>
+  <div class="tool">
+    <div class="symbol">✂️</div>
+    <h3>Split PDF</h3>
+    <p>Extract a page range into a separate PDF.</p>
+    <button onclick="openTool('split')">Open tool</button>
+  </div>
+  <div class="tool">
+    <div class="symbol">🖼️</div>
+    <h3>Image to PDF</h3>
+    <p>Convert JPG and PNG images into PDF files.</p>
+    <button onclick="openTool('image')">Open tool</button>
+  </div>
+</section>
+
+<section class="workspace hidden" id="workspace">
+  <div class="panel">
+    <h2 id="toolTitle">Select a tool</h2>
+    <p id="toolDescription">Choose your files to begin.</p>
+    <input id="files" type="file" multiple>
+    <div id="rangeBox" class="hidden">
+      <label>Start page</label>
+      <input id="startPage" type="number" min="1" value="1">
+      <label>End page</label>
+      <input id="endPage" type="number" min="1" value="1">
+    </div>
+    <button id="processBtn" onclick="processFiles()">Process files</button>
+    <div class="status" id="status" aria-live="polite"></div>
+  </div>
+</section>
+
+<footer>
+  © 2026 DocuMax · Your documents, your control.
+  <br>Files are processed locally in your browser.
+</footer>
+
+<script>
+let currentTool = "";
+const $ = id => document.getElementById(id);
+
+function openTool(tool) {
+  currentTool = tool;
+  $("workspace").classList.remove("hidden");
+  $("files").value = "";
+  $("status").textContent = "";
+  $("rangeBox").classList.toggle("hidden",tool !== "split");
+
+  const titles = {
+    merge:["Merge PDF","Select two or more PDF files."],
+    split:["Split PDF","Select one PDF and specify its page range."],
+    image:["Image to PDF","Select one or more JPG or PNG images."]
+  };
+
+  $("toolTitle").textContent = titles[tool][0];
+  $("toolDescription").textContent = titles[tool][1];
+  $("files").accept = tool === "image" ? "image/jpeg,image/png" : ".pdf,application/pdf";
+  $("files").multiple = tool !== "split";
+  $("workspace").scrollIntoView({behavior:"smooth"});
+}
+
+async function downloadPDF(pdf,name) {
+  const bytes = await pdf.save();
+  const blob = new Blob([bytes],{type:"application/pdf"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+async function processFiles() {
+  const files = [...$("files").files];
+  const btn = $("processBtn");
+  const status = $("status");
+
+  if(!files.length) {
+    status.textContent = "Please select your files first.";
+    return;
+  }
+
+  btn.disabled = true;
+  status.textContent = "Processing your documents...";
+
+  try {
+    const {PDFDocument} = PDFLib;
+
+    if(currentTool === "merge") {
+      if(files.length < 2) throw Error("Select at least two PDF files.");
+
+      const merged = await PDFDocument.create();
+
+      for(const file of files) {
+        const source = await PDFDocument.load(await file.arrayBuffer());
+        const pages = await merged.copyPages(source,source.getPageIndices());
+        pages.forEach(page=>merged.addPage(page));
+      }
+
+      await downloadPDF(merged,"DocuMax-Merged.pdf");
+    }
+
+    if(currentTool === "split") {
+      if(files.length !== 1) throw Error("Select exactly one PDF.");
+
+      const source = await PDFDocument.load(await files[0].arrayBuffer());
+      const start = Number($("startPage").value);
+      const end = Number($("endPage").value);
+      const total = source.getPageCount();
+
+      if(!Number.isInteger(start)||!Number.isInteger(end)||
+         start < 1||end < start||end > total) {
+        throw Error("Enter a valid page range. This PDF has "+total+" pages.");
+      }
+
+      const output = await PDFDocument.create();
+      const pages = await output.copyPages(
+        source,
+        Array.from({length:end-start+1},(_,i)=>start-1+i)
+      );
+      pages.forEach(page=>output.addPage(page));
+      await downloadPDF(output,"DocuMax-Split.pdf");
+    }
+
+    if(currentTool === "image") {
+      const output = await PDFDocument.create();
+
+      for(const file of files) {
+        if(!["image/jpeg","image/png"].includes(file.type))
+          throw Error("Only JPG and PNG images are supported.");
+
+        const bytes = await file.arrayBuffer();
+        const image = file.type === "image/png"
+          ? await output.embedPng(bytes)
+          : await output.embedJpg(bytes);
+
+        const page = output.addPage([595.28,841.89]);
+        const scale = Math.min(
+          535/image.width,
+          780/image.height
+        );
+        const width = image.width*scale;
+        const height = image.height*scale;
+
+        page.drawImage(image,{
+          x:(595.28-width)/2,
+          y:(841.89-height)/2,
+          width,
+          height
+        });
+      }
+
+      await downloadPDF(output,"DocuMax-Images.pdf");
+    }
+
+    status.textContent = "Success! Your PDF download has started.";
+  } catch(error) {
+    status.textContent = "Error: "+(error.message || "Could not process files.");
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>
